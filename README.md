@@ -1,5 +1,5 @@
 # CapstoneDelphi
-![Version](https://img.shields.io/badge/version-v5.0.6-yellow.svg)
+![Version](https://img.shields.io/badge/version-v5.0.7-yellow.svg)
 ![License](https://img.shields.io/github/license/delphilite/CapstoneDelphi)
 ![Lang](https://img.shields.io/github/languages/top/delphilite/CapstoneDelphi.svg)
 ![stars](https://img.shields.io/github/stars/delphilite/CapstoneDelphi.svg)

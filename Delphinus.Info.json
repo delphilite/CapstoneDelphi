@@ -5,7 +5,7 @@
 	"license_type": "MPL-2.0",
 	"license_file": "License",
 	"platforms": "Win32;Win64",
-	"first_version": "5.0.1",
+	"first_version": "5.0.0",
 	"package_compiler_min": 15,
 	"compiler_min": 15
 }

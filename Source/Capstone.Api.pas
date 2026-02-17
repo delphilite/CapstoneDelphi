@@ -80,7 +80,7 @@ const
   // Capstone package version
   CS_VERSION_MAJOR = CS_API_MAJOR;
   CS_VERSION_MINOR = CS_API_MINOR;
-  CS_VERSION_EXTRA = 6;
+  CS_VERSION_EXTRA = 7;
 
   /// Maximum size of an instruction mnemonic string.
   CS_MNEMONIC_SIZE = 32;
