@@ -1,0 +1,58 @@
+﻿package CapstoneDelphiRuntime;
+
+{$R *.res}
+{$IFDEF IMPLICITBUILDING This IFDEF should not be used by users}
+{$ALIGN 8}
+{$ASSERTIONS ON}
+{$BOOLEVAL OFF}
+{$DEBUGINFO OFF}
+{$EXTENDEDSYNTAX ON}
+{$IMPORTEDDATA ON}
+{$IOCHECKS ON}
+{$LOCALSYMBOLS ON}
+{$LONGSTRINGS ON}
+{$OPENSTRINGS ON}
+{$OPTIMIZATION OFF}
+{$OVERFLOWCHECKS ON}
+{$RANGECHECKS ON}
+{$REFERENCEINFO ON}
+{$SAFEDIVIDE OFF}
+{$STACKFRAMES ON}
+{$TYPEDADDRESS OFF}
+{$VARSTRINGCHECKS ON}
+{$WRITEABLECONST OFF}
+{$MINENUMSIZE 1}
+{$IMAGEBASE $400000}
+{$DEFINE DEBUG}
+{$ENDIF IMPLICITBUILDING}
+{$DESCRIPTION 'Capstone Disassembler Library Binding for Delphi'}
+{$LIBSUFFIX AUTO}
+{$RUNONLY}
+{$IMPLICITBUILD ON}
+
+requires
+  rtl;
+
+contains
+  Capstone.Api in '..\Source\Capstone.Api.pas',
+  Capstone.Arm in '..\Source\Capstone.Arm.pas',
+  Capstone.Arm64 in '..\Source\Capstone.Arm64.pas',
+  Capstone.Bpf in '..\Source\Capstone.Bpf.pas',
+  Capstone.Evm in '..\Source\Capstone.Evm.pas',
+  Capstone.M68K in '..\Source\Capstone.M68K.pas',
+  Capstone.M680X in '..\Source\Capstone.M680X.pas',
+  Capstone.Mips in '..\Source\Capstone.Mips.pas',
+  Capstone.Mos65xx in '..\Source\Capstone.Mos65xx.pas',
+  Capstone in '..\Source\Capstone.pas',
+  Capstone.Ppc in '..\Source\Capstone.Ppc.pas',
+  Capstone.RiscV in '..\Source\Capstone.RiscV.pas',
+  Capstone.SH in '..\Source\Capstone.SH.pas',
+  Capstone.Sparc in '..\Source\Capstone.Sparc.pas',
+  Capstone.SystemZ in '..\Source\Capstone.SystemZ.pas',
+  Capstone.Tms320c64x in '..\Source\Capstone.Tms320c64x.pas',
+  Capstone.TriCore in '..\Source\Capstone.TriCore.pas',
+  Capstone.Wasm in '..\Source\Capstone.Wasm.pas',
+  Capstone.X86 in '..\Source\Capstone.X86.pas',
+  Capstone.XCore in '..\Source\Capstone.XCore.pas';
+
+end.
