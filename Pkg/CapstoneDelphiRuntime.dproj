@@ -2,10 +2,10 @@
     <PropertyGroup>
         <Base>True</Base>
         <AppType>Package</AppType>
-        <Config Condition="'$(Config)'==''">Debug</Config>
+        <Config Condition="'$(Config)'==''">Release</Config>
         <FrameworkType>None</FrameworkType>
         <MainSource>CapstoneDelphiRuntime.dpk</MainSource>
-        <Platform Condition="'$(Platform)'==''">Win32</Platform>
+        <Platform Condition="'$(Platform)'==''">Win64</Platform>
         <ProjectGuid>{D6275D82-2A34-4073-9AA0-DC727B9EAB3C}</ProjectGuid>
         <ProjectName Condition="'$(ProjectName)'==''">CapstoneDelphiRuntime</ProjectName>
         <ProjectVersion>20.5</ProjectVersion>
