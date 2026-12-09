@@ -80,12 +80,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { lib: x86_64-linux,  bin: Linux64,    proc: x86_64,  prefix: "",                    pkg: gcc }
-          - { lib: aarch64-linux, bin: LinuxARM64, proc: aarch64, prefix: aarch64-linux-gnu-,   pkg: gcc-aarch64-linux-gnu }
-          - { lib: arm-linux,     bin: "",         proc: armv7l,  prefix: arm-linux-gnueabihf-, pkg: gcc-arm-linux-gnueabihf }
-          - { lib: i386-linux,    bin: "",         proc: i686,    prefix: i686-linux-gnu-,      pkg: gcc-i686-linux-gnu }
+          - { lib: x86_64-linux,  bin: Linux64,    proc: x86_64,  prefix: "",                    pkg: "gcc g++ libc6-dev" }
+          - { lib: aarch64-linux, bin: LinuxARM64, proc: aarch64, prefix: aarch64-linux-gnu-,   pkg: "gcc-aarch64-linux-gnu g++-aarch64-linux-gnu libc6-dev-arm64-cross" }
+          - { lib: arm-linux,     bin: "",         proc: armv7l,  prefix: arm-linux-gnueabihf-, pkg: "gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libc6-dev-armhf-cross" }
+          - { lib: i386-linux,    bin: "",         proc: i686,    prefix: i686-linux-gnu-,      pkg: "gcc-i686-linux-gnu g++-i686-linux-gnu libc6-dev-i386-cross" }
     steps:
       - name: Install tools
+        # The cross C library (libc6-dev-*-cross) is only a "recommends" of the
+        # cross gcc, so it has to be listed. Capstone's CMake project also
+        # enables C++, so g++ is needed even though only C is compiled.
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
@@ -103,7 +106,7 @@ jobs:
             CROSS="-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=${{ matrix.proc }}"
           fi
           cmake -S src -B build $CS_CMAKE_OPTS $CROSS \
-            -DCMAKE_C_COMPILER=${{ matrix.prefix }}gcc
+            -DCMAKE_C_COMPILER=${{ matrix.prefix }}gcc             -DCMAKE_CXX_COMPILER=${{ matrix.prefix }}g++
           cmake --build build --parallel
       - name: Stage
         # Output is libcapstone.so.<version> with SONAME libcapstone.so.5;
