@@ -1,4 +1,4 @@
-# CapstoneDelphi
+# CapstoneDelphi <img src="Ref/Capstone-Delphi-logo.svg" align="right" style="float: right;" width="300">
 ![Version](https://img.shields.io/badge/version-v5.0.7-yellow.svg)
 ![License](https://img.shields.io/github/license/delphilite/CapstoneDelphi)
 ![Lang](https://img.shields.io/github/languages/top/delphilite/CapstoneDelphi.svg)
@@ -23,7 +23,7 @@ To install the CapstoneDelphi binding, follow these steps:
 
 2. Add the CapstoneDelphi\Source directory to the project or IDE's search path.
 
-3. Ensure you have the Capstone 5 library installed on your system. You can update precompiled Capstone 5 binary libraries from [PyPI](https://pypi.org/project/capstone/), [Anaconda](https://anaconda.org/conda-forge/capstone), [ArchLinuxARM](https://archlinuxarm.org/packages), etc.
+3. Ensure you have the Capstone 5 library installed on your system. You can update precompiled Capstone 5 binary libraries from [PyPI](https://pypi.org/project/capstone/), [Anaconda](https://anaconda.org/conda-forge/capstone), [ArchLinuxARM](https://archlinuxarm.org/packages), etc. Prebuilt copies for each platform are included in the [Bin](Bin/README.md) and [Lib](Lib/README.md) folders; see [Deployment](#deployment) for how to ship them with your application.
 
 ## Installation: Delphinus-Support
 CapstoneDelphi should now be listed in [Delphinus package manager](https://github.com/Memnarch/Delphinus/wiki/Installing-Delphinus).
@@ -85,6 +85,49 @@ end.
 ```
 
 For more examples based on low-level API, refer to the test cases under the tests directory.
+
+## Deployment
+CapstoneDelphi is only a binding: your application loads the native Capstone 5 library (`capstone.dll`, `libcapstone.so` or `libcapstone.dylib`) and that file must be shipped with it. Static linking (`CS_STATICLINK` in `Capstone.Api.pas`) is only supported for Delphi on Windows; every other platform uses the shared library.
+
+The repository carries the same prebuilt libraries in two layouts:
+
+| Folder | Layout | Usage |
+|--------|--------|------------|
+| [Bin](Bin/README.md) | Delphi platform names (`Win32`, `Win64`, `Linux64`, `OSX64`, ...) | **Delphi projects**. The demos and tests write their executables to `Bin\$(Platform)`, so the library already sits next to them. |
+| [Lib](Lib/README.md) | Free Pascal `cpu-os` names (`i386-win32`, `x86_64-linux`, ...) | **Free Pascal / Lazarus projects** (`-Fl../Lib/$(TargetCPU)-$(TargetOS)`). |
+
+Where a platform appears in both folders the files are identical. All of them are Capstone 5 builds; any other Capstone 5.x build for the same CPU and OS can be used instead.
+
+### Windows (Win32, Win64)
+* Put `capstone.dll` for the matching bitness next to your `.exe`. That's all; the DLLs only depend on `KERNEL32.dll`.
+* A 32-bit application needs the 32-bit DLL (`Bin\Win32`) and a 64-bit application the 64-bit one (`Bin\Win64`). Loading the wrong one fails at startup.
+
+### Linux (Linux64)
+Linux needs the library at **link time** as well as at run time.
+
+1. **Building:** add the folder holding `libcapstone.so` to the Linux64 search path, e.g. `..\..\Bin\$(Platform)` (Project Options → Building → Delphi Compiler → Search path, target *Linux64*). Without it the link step fails because it can't find `libcapstone.so`. Free Pascal: `-Fl../Lib/x86_64-linux`.
+2. **Running:** the library's internal name (SONAME) is `libcapstone.so.5`, so the executable asks for `libcapstone.so.5`, not `libcapstone.so`. Pick one:
+    * Ship it **next to your executable as `libcapstone.so.5`**. Delphi links Linux executables with `-rpath $ORIGIN`, so they look in their own folder first. (Free Pascal doesn't do this by default; add `-k'-rpath=$ORIGIN'` or use `LD_LIBRARY_PATH=.`.)
+    * Install Capstone 5 from your distribution (for example `libcapstone5` on Debian/Ubuntu, `capstone` on Fedora/Arch). Check that it really is version 5.
+    * Copy the library to `/usr/local/lib/libcapstone.so.5` and run `sudo ldconfig`.
+3. **Deploying from the IDE (PAServer):** add `Bin\Linux64\libcapstone.so` in Project → Deployment, with remote path `.\` and *Remote Name* `libcapstone.so.5`. [Demos/Delphi/Demo.dproj](Demos/Delphi/Demo.dproj) is set up this way.
+
+### macOS (OSX64, OSXARM64)
+* Use `Bin\OSX64` for Intel and `Bin\OSXARM64` for Apple silicon builds.
+* Add the dylib in Project → Deployment with the remote path `Contents\MacOS\` so it is placed inside the `.app` bundle next to the executable. The shipped dylibs have the install name `@rpath/libcapstone.5.dylib`.
+* Note: for 64-bit macOS `Capstone.Api.pas` declares the library as `/usr/lib/libcapstone.dylib`. Modern macOS doesn't allow installing into `/usr/lib`, so if the library isn't found at run time, change that constant to `libcapstone.dylib` (or `@executable_path/libcapstone.dylib`) and deploy the dylib in the bundle as above.
+* Signed or notarized apps must also sign the bundled dylib.
+
+### Android (Android, Android64)
+* `Bin\Android` (32-bit ARM, `armeabi-v7a`) and `Bin\Android64` (`arm64-v8a`) are already on the Android search path of the demo project.
+* In Project → Deployment, deploy the library to `library\lib\armeabi-v7a\` or `library\lib\arm64-v8a\` respectively.
+* **Caution:** the bundled Android libraries depend on glibc (`libc.so.6`, `ld-linux-*.so`), which Android doesn't have, so they may fail to load on a device. If that happens, build Capstone 5 with the Android NDK and use that library instead. See [Bin/README.md](Bin/README.md).
+
+### iOS
+No iOS library is included. iOS apps can't load arbitrary dynamic libraries, so you would need to build Capstone yourself for iOS.
+
+### Checking the deployment
+Calling `TCapstone.LibraryVersion` (see [Usage](#usage)) is a quick way to confirm that the library was found and is version 5. If the library is missing, Delphi on Windows reports it at startup, and on Linux the loader reports `error while loading shared libraries: libcapstone.so.5`.
 
 ## Documentation
 For more detailed information, refer to the [Capstone documentation](https://www.capstone-engine.org/documentation.html).

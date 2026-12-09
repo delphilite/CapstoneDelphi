@@ -1,0 +1,48 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProjectGuid>{E7393D6B-74D4-4784-A89F-CFFDF02B626C}</ProjectGuid>
+    </PropertyGroup>
+    <ItemGroup>
+        <Projects Include="Pkg\CapstoneDelphiRuntime.dproj">
+            <Dependencies/>
+        </Projects>
+        <Projects Include="Demos\Delphi\Demo.dproj">
+            <Dependencies/>
+        </Projects>
+    </ItemGroup>
+    <ProjectExtensions>
+        <Borland.Personality>Default.Personality.12</Borland.Personality>
+        <Borland.ProjectType/>
+        <BorlandProject>
+            <Default.Personality/>
+        </BorlandProject>
+    </ProjectExtensions>
+    <Target Name="CapstoneDelphiRuntime">
+        <MSBuild Projects="Pkg\CapstoneDelphiRuntime.dproj"/>
+    </Target>
+    <Target Name="CapstoneDelphiRuntime:Clean">
+        <MSBuild Projects="Pkg\CapstoneDelphiRuntime.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="CapstoneDelphiRuntime:Make">
+        <MSBuild Projects="Pkg\CapstoneDelphiRuntime.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Demo">
+        <MSBuild Projects="Demos\Delphi\Demo.dproj"/>
+    </Target>
+    <Target Name="Demo:Clean">
+        <MSBuild Projects="Demos\Delphi\Demo.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="Demo:Make">
+        <MSBuild Projects="Demos\Delphi\Demo.dproj" Targets="Make"/>
+    </Target>
+    <Target Name="Build">
+        <CallTarget Targets="CapstoneDelphiRuntime;Demo"/>
+    </Target>
+    <Target Name="Clean">
+        <CallTarget Targets="CapstoneDelphiRuntime:Clean;Demo:Clean"/>
+    </Target>
+    <Target Name="Make">
+        <CallTarget Targets="CapstoneDelphiRuntime:Make;Demo:Make"/>
+    </Target>
+    <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
+</Project>

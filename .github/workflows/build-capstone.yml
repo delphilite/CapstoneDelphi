@@ -1,0 +1,247 @@
+# Builds the Capstone 5 shared libraries for every platform in Bin and Lib
+# from the official source tarball, and publishes them as one artifact laid
+# out like this repository (Bin/<DelphiPlatform>/..., Lib/<cpu>-<os>/...).
+#
+# Run it from the Actions tab (Run workflow), download the
+# "capstone-<version>-libraries" artifact, and extract it over the repo root.
+
+name: Build Capstone libraries
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Capstone release tag (5.x only, the binding matches the 5.x API)
+        default: "5.0.9"
+        required: true
+      sha256:
+        description: Optional SHA-256 of capstone-<version>.tar.xz. Leave blank to skip the check; the run summary shows the hash it built from, so you can pin it on later runs.
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CS_VERSION: ${{ inputs.version }}
+  CS_SHA256: ${{ inputs.sha256 }}
+  # Only the shared library: no static lib, tests or cstool.
+  CS_CMAKE_OPTS: >-
+    -DCMAKE_BUILD_TYPE=Release
+    -DBUILD_SHARED_LIBS=ON
+    -DBUILD_STATIC_LIBS=OFF
+    -DCAPSTONE_BUILD_TESTS=OFF
+    -DCAPSTONE_BUILD_CSTOOL=OFF
+    -DCAPSTONE_INSTALL=OFF
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: Win32, bin: Win32, lib: i386-win32 }
+          - { arch: x64,   bin: Win64, lib: x86_64-win64 }
+    steps:
+      - name: Download and verify source
+        run: |
+          curl -fsSL -o capstone.tar.xz "https://github.com/capstone-engine/capstone/releases/download/${CS_VERSION}/capstone-${CS_VERSION}.tar.xz"
+          if [ -n "${CS_SHA256}" ]; then echo "${CS_SHA256}  capstone.tar.xz" | sha256sum -c -; fi
+          tar -xJf capstone.tar.xz
+          mv "capstone-${CS_VERSION}" src
+      - name: Build
+        # BUILD_STATIC_RUNTIME defaults to ON for shared builds, so the DLL
+        # depends only on KERNEL32 (no MSVC runtime to redistribute).
+        run: |
+          cmake -S src -B build -A ${{ matrix.arch }} $CS_CMAKE_OPTS
+          cmake --build build --config Release --parallel
+      - name: Stage
+        run: |
+          mkdir -p "out/Bin/${{ matrix.bin }}" "out/Lib/${{ matrix.lib }}"
+          cp build/Release/capstone.dll "out/Bin/${{ matrix.bin }}/capstone.dll"
+          cp build/Release/capstone.dll "out/Lib/${{ matrix.lib }}/capstone.dll"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-windows-${{ matrix.arch }}
+          path: out/
+
+  linux:
+    name: Linux ${{ matrix.lib }}
+    runs-on: ubuntu-latest
+    # Build against an older glibc so the library loads on older distros too.
+    container: ubuntu:22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lib: x86_64-linux,  bin: Linux64,    proc: x86_64,  prefix: "",                    pkg: "gcc g++ libc6-dev" }
+          - { lib: aarch64-linux, bin: LinuxARM64, proc: aarch64, prefix: aarch64-linux-gnu-,   pkg: "gcc-aarch64-linux-gnu g++-aarch64-linux-gnu libc6-dev-arm64-cross" }
+          - { lib: arm-linux,     bin: "",         proc: armv7l,  prefix: arm-linux-gnueabihf-, pkg: "gcc-arm-linux-gnueabihf g++-arm-linux-gnueabihf libc6-dev-armhf-cross" }
+          - { lib: i386-linux,    bin: "",         proc: i686,    prefix: i686-linux-gnu-,      pkg: "gcc-i686-linux-gnu g++-i686-linux-gnu libc6-dev-i386-cross" }
+    steps:
+      - name: Install tools
+        # The cross C library (libc6-dev-*-cross) is only a "recommends" of the
+        # cross gcc, so it has to be listed. Capstone's CMake project also
+        # enables C++, so g++ is needed even though only C is compiled.
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl xz-utils cmake make binutils ${{ matrix.pkg }}
+      - name: Download and verify source
+        run: |
+          curl -fsSL -o capstone.tar.xz "https://github.com/capstone-engine/capstone/releases/download/${CS_VERSION}/capstone-${CS_VERSION}.tar.xz"
+          if [ -n "${CS_SHA256}" ]; then echo "${CS_SHA256}  capstone.tar.xz" | sha256sum -c -; fi
+          tar -xJf capstone.tar.xz
+          mv "capstone-${CS_VERSION}" src
+      - name: Build
+        run: |
+          CROSS=""
+          if [ -n "${{ matrix.prefix }}" ]; then
+            CROSS="-DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=${{ matrix.proc }}"
+          fi
+          cmake -S src -B build $CS_CMAKE_OPTS $CROSS \
+            -DCMAKE_C_COMPILER=${{ matrix.prefix }}gcc             -DCMAKE_CXX_COMPILER=${{ matrix.prefix }}g++
+          cmake --build build --parallel
+      - name: Stage
+        # Output is libcapstone.so.<version> with SONAME libcapstone.so.5;
+        # the repo keeps it as libcapstone.so.
+        run: |
+          f="build/libcapstone.so.${CS_VERSION}"
+          ${{ matrix.prefix }}strip --strip-unneeded "$f"
+          echo "SONAME: $(${{ matrix.prefix }}objdump -p "$f" | awk '/SONAME/ {print $2}')"
+          echo "Newest glibc symbol needed: $(${{ matrix.prefix }}objdump -T "$f" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          mkdir -p "out/Lib/${{ matrix.lib }}"
+          cp "$f" "out/Lib/${{ matrix.lib }}/libcapstone.so"
+          if [ -n "${{ matrix.bin }}" ]; then
+            mkdir -p "out/Bin/${{ matrix.bin }}"
+            cp "$f" "out/Bin/${{ matrix.bin }}/libcapstone.so"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-linux-${{ matrix.lib }}
+          path: out/
+
+  android:
+    name: Android ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: armeabi-v7a, bin: Android,   lib: arm-android }
+          - { abi: arm64-v8a,   bin: Android64, lib: aarch64-android }
+          - { abi: x86,         bin: "",        lib: i386-android }
+          - { abi: x86_64,      bin: "",        lib: x86_64-android }
+    steps:
+      - name: Download and verify source
+        run: |
+          curl -fsSL -o capstone.tar.xz "https://github.com/capstone-engine/capstone/releases/download/${CS_VERSION}/capstone-${CS_VERSION}.tar.xz"
+          if [ -n "${CS_SHA256}" ]; then echo "${CS_SHA256}  capstone.tar.xz" | sha256sum -c -; fi
+          tar -xJf capstone.tar.xz
+          mv "capstone-${CS_VERSION}" src
+      - name: Build
+        # Built with the NDK so it links against Android's libc (bionic), not
+        # glibc. CMAKE_PLATFORM_NO_VERSIONED_SONAME gives SONAME libcapstone.so,
+        # the only name Android's loader can find inside an APK.
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "NDK: $NDK"
+          cmake -S src -B build $CS_CMAKE_OPTS \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=${{ matrix.abi }} \
+            -DANDROID_PLATFORM=android-23 \
+            -DCMAKE_PLATFORM_NO_VERSIONED_SONAME=ON
+          cmake --build build --parallel
+          echo "NDK_BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_ENV"
+      - name: Stage
+        run: |
+          f=build/libcapstone.so
+          "$NDK_BIN/llvm-strip" --strip-unneeded "$f"
+          "$NDK_BIN/llvm-readelf" -d "$f" | grep -E 'NEEDED|SONAME'
+          mkdir -p "out/Lib/${{ matrix.lib }}"
+          cp "$f" "out/Lib/${{ matrix.lib }}/libcapstone.so"
+          if [ -n "${{ matrix.bin }}" ]; then
+            mkdir -p "out/Bin/${{ matrix.bin }}"
+            cp "$f" "out/Bin/${{ matrix.bin }}/libcapstone.so"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-android-${{ matrix.abi }}
+          path: out/
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, bin: OSX64,    lib: x86_64-darwin }
+          - { arch: arm64,  bin: OSXARM64, lib: aarch64-darwin }
+    steps:
+      - name: Download and verify source
+        run: |
+          curl -fsSL -o capstone.tar.xz "https://github.com/capstone-engine/capstone/releases/download/${CS_VERSION}/capstone-${CS_VERSION}.tar.xz"
+          if [ -n "${CS_SHA256}" ]; then echo "${CS_SHA256}  capstone.tar.xz" | shasum -a 256 -c -; fi
+          tar -xJf capstone.tar.xz
+          mv "capstone-${CS_VERSION}" src
+      - name: Build
+        # Thin (single-architecture) dylibs, matching the files in Bin and Lib.
+        run: |
+          cmake -S src -B build $CS_CMAKE_OPTS \
+            -DCAPSTONE_BUILD_MACOS_THIN=ON \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }} \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --parallel
+      - name: Stage
+        # Install name stays @rpath/libcapstone.5.dylib, as in the current files.
+        run: |
+          f=build/libcapstone.dylib
+          lipo -info "$f"
+          otool -D "$f"
+          mkdir -p "out/Bin/${{ matrix.bin }}" "out/Lib/${{ matrix.lib }}"
+          cp -L "$f" "out/Bin/${{ matrix.bin }}/libcapstone.dylib"
+          cp -L "$f" "out/Lib/${{ matrix.lib }}/libcapstone.dylib"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-macos-${{ matrix.arch }}
+          path: out/
+
+  assemble:
+    name: Assemble Bin and Lib
+    needs: [windows, linux, android, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: out/
+      - name: Checksums and summary
+        run: |
+          curl -fsSL -o capstone.tar.xz "https://github.com/capstone-engine/capstone/releases/download/${CS_VERSION}/capstone-${CS_VERSION}.tar.xz"
+          SRC_SHA=$(sha256sum capstone.tar.xz | cut -d' ' -f1)
+          if [ -n "${CS_SHA256}" ]; then CHECK="verified against the sha256 input"; else CHECK="not verified (no sha256 input given)"; fi
+          cd out
+          find Bin Lib -type f | sort | xargs sha256sum > SHA256SUMS.txt
+          {
+            echo "## Capstone ${CS_VERSION} libraries"
+            echo
+            echo "Source: capstone-${CS_VERSION}.tar.xz, sha256 \`${SRC_SHA}\`, ${CHECK}"
+            echo
+            echo '| File | Type |'
+            echo '|---|---|'
+            find Bin Lib -type f | sort | while read -r f; do
+              echo "| \`$f\` | $(file -b "$f" | cut -c1-90) |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capstone-${{ inputs.version }}-libraries
+          path: out/
