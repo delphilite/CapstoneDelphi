@@ -55,3 +55,5 @@ Delphi has no Linux ARM64 target. This copy is kept for convenience; Free Pascal
 
 ## Updating
 To move to a newer Capstone 5.x, replace the file in this folder **and** the matching file in `Lib` so the two stay identical. Keep the file names (`capstone.dll`, `libcapstone.so`, `libcapstone.dylib`) because that is what the binding links against. Don't use a Capstone 4 or 6 library: the record layouts in `Source` match Capstone 5.
+
+The [Build Capstone libraries](../.github/workflows/build-capstone.yml) GitHub Actions workflow builds every file in `Bin` and `Lib` from an official Capstone source release. Run it from the repository's Actions tab with the release tag (and, optionally, the tarball's SHA-256 to pin the exact source), then extract the `capstone-<version>-libraries` artifact over the repository root. It replaces both folders together and includes a `SHA256SUMS.txt`.

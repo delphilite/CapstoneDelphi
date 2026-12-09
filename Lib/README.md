@@ -60,4 +60,4 @@ Ship `capstone.dll` next to the executable. Its only dependency is `KERNEL32.dll
 7. The source for 5.0.9 is on GitHub <https://github.com/capstone-engine/capstone/releases/tag/5.0.9>
 
 ## Updating
-Replace files with another Capstone **5.x** build for the same CPU and OS, keeping the file names. When a target also exists in `Bin`, update both copies so they stay identical.
+Replace files with another Capstone **5.x** build for the same CPU and OS, keeping the file names. When a target also exists in `Bin`, update both copies so they stay identical. The [Build Capstone libraries](../.github/workflows/build-capstone.yml) workflow builds both folders at once; see [`Bin/README.md`](../Bin/README.md#updating).
