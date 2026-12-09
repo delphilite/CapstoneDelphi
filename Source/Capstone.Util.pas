@@ -49,11 +49,11 @@ begin
     nAddr := UInt64(AFunc);
     if disasm.Open(AFunc, nSize) then
       while disasm.GetNext(nAddr, aInsn) do
-    begin
-      builder.appendLine(aInsn.ToString);
-      if (ASize < 0) and (aInsn.mnemonic = 'ret') then
-        Break;
-    end;
+      begin
+        builder.appendLine(aInsn.ToString);
+        if (ASize < 0) and (aInsn.mnemonic = 'ret') then
+          Break;
+      end;
     Result := builder.ToString;
   finally
     disasm.Free;
